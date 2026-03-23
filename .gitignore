@@ -1,0 +1,11 @@
+# system files
+.DS_Store
+
+# SQLite temporary files
+*.sdbpro
+*.db-journal
+*.db-wal
+
+# Python caches
+__pycache__/
+*.py[cod]
