@@ -77,5 +77,52 @@ def import_column(file_name, id_column, value_column, table_name, importing_colu
 
     df_merged.to_sql(table_name, conn, if_exists='replace', index=False)
 
-# import_column("PatientX/LabResults(EN).csv","LabResultID","ResultName_English","labResults","ResultName_English")
+import_column("PatientX/LabResults(EN).csv","LabResultID","ResultName_English","labResults","ResultName_English")
 # import_csv("PatientX/CMAS.csv", "clinicalAssessments")
+
+# import_csv("PatientX/LabResult.csv", "labResults")
+
+def sync_labresults_patient_id_from_patients(
+    conn,
+    patients_table="patients",
+    labresults_table="labResults",
+    patient_id_col="PatientID",
+):
+    cursor = conn.cursor()
+
+    cursor.execute(
+        f"""
+        SELECT DISTINCT {patient_id_col}
+        FROM {patients_table}
+        WHERE {patient_id_col} IS NOT NULL
+        """
+    )
+    patient_ids = [row[0] for row in cursor.fetchall()]
+
+    if len(patient_ids) == 0:
+        raise ValueError(f"No non-null {patient_id_col} found in {patients_table}.")
+    if len(patient_ids) > 1:
+        raise ValueError(
+            f"Expected exactly 1 unique {patient_id_col} in {patients_table}, found {len(patient_ids)}."
+        )
+
+    single_patient_id = patient_ids[0]
+
+    before_changes = conn.total_changes
+    cursor.execute(
+        f"""
+        UPDATE {labresults_table}
+        SET {patient_id_col} = ?
+        """,
+        (single_patient_id,),
+    )
+    conn.commit()
+    updated_rows = conn.total_changes - before_changes
+
+    print(
+        f"Updated {updated_rows} rows in {labresults_table}.{patient_id_col} "
+        f"to '{single_patient_id}'."
+    )
+    return single_patient_id, updated_rows
+
+# sync_labresults_patient_id_from_patients(conn)
