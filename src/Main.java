@@ -1,52 +1,32 @@
-import data.DataLoader;
-import model.*;
-
-import java.sql.SQLException;
-
-/**
- * Demo entry point that loads patient data from projectDatabase.db and prints it.
- */
-public class Main {
-
+    public class Main {
     public static void main(String[] args) {
-        String dbPath = args.length > 0 ? args[0] : "projectDatabase.db";
-        String patientId = args.length > 1 ? args[1] : null;
+        System.out.println("--- Booting up JDM Electronic Patient Dossier ---");
 
-        Patient patient;
+        // 1. Initialize storage
+        PatientRepository repository = new PatientRepository();
+
+        // 2. Initialize DataLoader with the exact path to the database
+        String databaseFile = "data/projectDatabase.db"; 
+        DataLoader loader = new DataLoader(databaseFile);
+        
         try {
-            DataLoader dataLoader = new DataLoader(dbPath);
-            patient = patientId == null
-                ? dataLoader.loadFirstPatient()
-                : dataLoader.loadPatientById(patientId);
-        } catch (SQLException e) {
-            System.err.println("Failed to load patient from database: " + e.getMessage());
-            return;
-        }
-
-        if (patient == null) {
-            System.out.println("No patient found in database.");
-            return;
-        }
-
-        System.out.println("=== EPD - Electronic Patient Dossier ===\n");
-        System.out.println(patient);
-        System.out.println();
-
-        System.out.println("--- Visit History (sorted by date) ---");
-        for (Visit visit : patient.getVisitsSortedByDate()) {
-            System.out.println(visit);
-
-            // Print each biomarker result in this visit
-            for (BiomarkerResult result : visit.getBiomarkerResults()) {
-                System.out.println("    " + result);
+            System.out.println("Connecting to SQLite database...");
+            System.out.println("Loading all patients... (this might take a second)");
+            
+            // Loops through every single patient and adds them to the repository
+            for (Patient p : loader.loadAllPatients()) {
+                repository.addPatient(p);
             }
+            
+            System.out.println("Successfully loaded " + repository.getCount() + " patients into memory.");
+            
+        } catch (Exception e) {
+            System.out.println("Error reading database: " + e.getMessage());
+            System.out.println("Did you put 'projectDatabase.db' in the 'data' folder?");
         }
 
-        System.out.println("\n--- Summary ---");
-        System.out.println("Total visits: " + patient.getVisitCount());
-        System.out.println("Visits with CMAS score: " + patient.getVisitsWithCmasScore().size());
-        Visit mostRecentVisit = patient.getMostRecentVisit();
-        System.out.println("Most recent visit: " + (mostRecentVisit == null ? "N/A" : mostRecentVisit.getDate()));
-        System.out.println("Progression status: " + patient.getProgressionStatus());
+        // 3. Start your User Interface 
+        EPDMenu menu = new EPDMenu(repository);
+        menu.start();
     }
 }
